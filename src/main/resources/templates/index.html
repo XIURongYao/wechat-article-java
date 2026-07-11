@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公众号文章合集工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, "Microsoft YaHei", "Segoe UI", sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 860px; margin: 0 auto; }
+        h1 { text-align: center; margin: 20px 0 30px; font-size: 24px; color: #1a1a1a; }
+        .card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .card-header { display: flex; align-items: center; margin-bottom: 16px; }
+        .step-num {
+            width: 28px; height: 28px;
+            background: #07c160; color: #fff;
+            border-radius: 50%; display: flex;
+            align-items: center; justify-content: center;
+            font-size: 14px; font-weight: bold; margin-right: 10px;
+            flex-shrink: 0;
+        }
+        .step-num.done { background: #999; }
+        .card-header h2 { font-size: 17px; font-weight: 600; }
+        .card-body { padding-left: 38px; }
+        input[type="text"] {
+            width: 100%; padding: 10px 12px;
+            border: 1px solid #ddd; border-radius: 6px;
+            font-size: 14px; outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { border-color: #07c160; }
+        .row { display: flex; gap: 10px; margin-bottom: 12px; }
+        .row input { flex: 1; }
+        button {
+            padding: 10px 20px; border: none; border-radius: 6px;
+            font-size: 14px; cursor: pointer; transition: all 0.2s;
+            font-weight: 500;
+        }
+        .btn-primary { background: #07c160; color: #fff; }
+        .btn-primary:hover { background: #06ad56; }
+        .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-secondary { background: #f0f0f0; color: #333; }
+        .btn-secondary:hover { background: #e0e0e0; }
+        .btn-download { background: #1890ff; color: #fff; font-size: 15px; padding: 12px 28px; }
+        .btn-download:hover { background: #096dd9; }
+        .status { margin: 12px 0; padding: 10px 14px; border-radius: 6px; font-size: 14px; }
+        .status.info { background: #e6f7ff; color: #096dd9; }
+        .status.success { background: #f6ffed; color: #389e0d; }
+        .status.error { background: #fff2f0; color: #cf1322; }
+        .status.waiting { background: #fffbe6; color: #d48806; }
+        .progress-bar {
+            background: #f0f0f0; border-radius: 10px;
+            height: 8px; margin: 10px 0; overflow: hidden;
+        }
+        .progress-fill {
+            background: #07c160; height: 100%;
+            transition: width 0.3s; width: 0%;
+        }
+        .article-list {
+            max-height: 400px; overflow-y: auto;
+            border: 1px solid #eee; border-radius: 6px;
+            margin-top: 12px;
+        }
+        .article-item {
+            display: flex; align-items: center;
+            padding: 10px 14px; border-bottom: 1px solid #f5f5f5;
+            font-size: 13px;
+        }
+        .article-item:last-child { border-bottom: none; }
+        .article-item input[type="checkbox"] { margin-right: 10px; flex-shrink: 0; }
+        .article-item .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .article-item .date { color: #999; margin-left: 10px; flex-shrink: 0; font-size: 12px; }
+        .toolbar { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; color: #666; }
+        .toolbar a { color: #07c160; cursor: pointer; text-decoration: none; }
+        .toolbar a:hover { text-decoration: underline; }
+        .hidden { display: none; }
+        .loading-dot::after {
+            content: '...'; display: inline-block;
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+        @keyframes dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%,100%{content:'...'} }
+        .footer { text-align: center; color: #999; font-size: 12px; margin-top: 20px; }
+        .config-info {
+            font-size: 13px; color: #666; margin-bottom: 12px;
+            padding: 8px 12px; background: #f9f9f9; border-radius: 6px;
+        }
+        .qr-wrapper { text-align: center; margin: 16px 0; }
+        .qr-wrapper img { max-width: 280px; border: 1px solid #eee; border-radius: 8px; }
+        .qr-wrapper .qr-tip { font-size: 13px; color: #999; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>公众号文章合集工具</h1>
+
+    <!-- 扫码模式 -->
+    <div id="card-scan">
+
+    <!-- 缓存信息栏 -->
+    <div class="card" id="cache-info-card" style="display:none;">
+        <div class="card-body" style="padding-left:24px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+                <div id="cache-info-text" style="font-size:14px;color:#666;"></div>
+                <div style="display:flex;gap:10px;">
+                    <button class="btn-primary" id="btn-load-cache" onclick="loadCachedLinks()">从缓存加载</button>
+                    <button class="btn-secondary" id="btn-clear-cache" onclick="clearCache()">清除缓存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="step-num" id="scan-step0-num">1</div>
+            <h2>扫码登录微信后台</h2>
+        </div>
+        <div class="card-body">
+            <div class="config-info">
+                普通订阅号专用。点击「开始登录」后会弹出浏览器窗口，请在浏览器中扫码登录，登录后自动获取<strong>全部</strong>已发布文章。
+            </div>
+            <div class="row">
+                <button class="btn-primary" id="btn-login" onclick="startLogin()">开始登录</button>
+                <button class="btn-secondary" id="btn-refresh-qr" onclick="refreshQr()" style="display:none">刷新二维码</button>
+            </div>
+            <div id="login-status" class="status info hidden"></div>
+            <div class="qr-wrapper hidden" id="qr-wrapper">
+                <img id="qr-image" src="" alt="二维码">
+                <div class="qr-tip">请用微信扫描二维码</div>
+            </div>
+            <div id="scan-login-success" class="status success hidden"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="step-num" id="scan-step1-num">2</div>
+            <h2>获取全部已发布文章</h2>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <button class="btn-primary" id="btn-fetch-scan" onclick="fetchScanLinks()">获取文章</button>
+            </div>
+            <div id="scan-fetch-status" class="status info hidden"></div>
+            <div id="scan-article-list-wrapper" class="hidden">
+                <div class="toolbar">
+                    <label><input type="checkbox" id="scan-select-all" onclick="toggleAll('scan')" checked> 全选</label>
+                    <span id="scan-article-count"></span>
+                </div>
+                <div class="article-list" id="scan-article-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" id="scan-card-pdf">
+        <div class="card-header">
+            <div class="step-num" id="scan-step2-num">3</div>
+            <h2>生成PDF合集</h2>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <input type="text" id="scan-pdf-title" placeholder="合集标题（可选）">
+                <select id="scan-pdf-order" style="flex:0 0 160px;padding:10px;border:1px solid #ddd;border-radius:6px;font-size:14px;">
+                    <option value="asc">正序（最早在前）</option>
+                    <option value="desc">倒序（最新在前）</option>
+                </select>
+                <button class="btn-primary" id="btn-pdf-scan" onclick="startPdf('scan')">生成PDF</button>
+            </div>
+            <div id="scan-pdf-status" class="status info hidden"></div>
+            <div id="scan-pdf-progress" class="hidden">
+                <div class="progress-bar"><div class="progress-fill" id="scan-progress-fill"></div></div>
+            </div>
+            <div id="scan-pdf-download-wrapper" class="hidden" style="margin-top:16px;text-align:center;">
+                <button class="btn-download" onclick="downloadPdf('scan')">下载PDF</button>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <div class="footer">公众号文章合集工具 · Java8 + SpringBoot</div>
+</div>
+
+<script>
+    let articlesData = {};
+    let pollTimer = null;
+    let loginPollTimer = null;
+    let loginSessionId = '';
+    let scanCookies = '';
+    let scanToken = '';
+    let loginDone = false;  // 登录进入终态后锁定，忽略后续在途轮询响应，避免提示被覆盖/闪烁
+    // ==================== 扫码模式 ====================
+    async function startLogin() {
+        loginDone = false;
+        const btn = document.getElementById('btn-login');
+        btn.disabled = true; btn.textContent = '启动中...';
+        const st = document.getElementById('login-status');
+        st.className = 'status waiting';
+        st.innerHTML = '正在启动扫码登录<span class="loading-dot"></span>';
+        st.classList.remove('hidden');
+        document.getElementById('qr-wrapper').classList.add('hidden');
+        document.getElementById('scan-login-success').classList.add('hidden');
+
+        try {
+            const r = await fetch('/api/login/start', { method: 'POST' });
+            const d = await r.json();
+            if (d.state === 'error') throw new Error(d.message);
+            loginSessionId = d.sessionId;
+            // 显示截图（备用，主要在浏览器窗口扫码）
+            document.getElementById('qr-image').src = '/api/login/qr?sessionId=' + loginSessionId + '&t=' + Date.now();
+            document.getElementById('qr-wrapper').classList.remove('hidden');
+            document.getElementById('btn-refresh-qr').style.display = 'inline-block';
+            st.className = 'status waiting';
+            st.innerHTML = '浏览器窗口已弹出，请在浏览器中扫码登录';
+            // 开始轮询
+            pollLogin();
+        } catch (e) {
+            st.className = 'status error'; st.textContent = e.message;
+        } finally {
+            btn.disabled = false; btn.textContent = '开始登录';
+        }
+    }
+
+    function pollLogin() {
+        if (loginPollTimer) clearInterval(loginPollTimer);
+        const st = document.getElementById('login-status');
+        loginPollTimer = setInterval(async () => {
+            if (loginDone) return;  // 已进入终态，忽略在途响应
+            try {
+                const r = await fetch('/api/login/status?sessionId=' + loginSessionId);
+                const d = await r.json();
+                if (loginDone) return;  // 二次确认，防竞态
+                if (d.state === 'logged_in') {
+                    loginDone = true;
+                    clearInterval(loginPollTimer); loginPollTimer = null;
+                    scanCookies = d.cookies;
+                    scanToken = d.token;
+                    st.className = 'status success'; st.textContent = '登录成功！';
+                    document.getElementById('scan-step0-num').classList.add('done');
+                    document.getElementById('scan-step0-num').textContent = '✓';
+                    document.getElementById('qr-wrapper').classList.add('hidden');
+                    document.getElementById('btn-refresh-qr').style.display = 'none';
+                    document.getElementById('scan-login-success').classList.remove('hidden');
+                    document.getElementById('scan-login-success').textContent = '已登录，点击下方按钮获取全部文章';
+                } else if (d.state === 'expired') {
+                    loginDone = true;
+                    clearInterval(loginPollTimer); loginPollTimer = null;
+                    st.className = 'status error'; st.textContent = '二维码已过期，请点击刷新';
+                    document.getElementById('qr-wrapper').classList.add('hidden');
+                } else if (d.state === 'error') {
+                    loginDone = true;
+                    clearInterval(loginPollTimer); loginPollTimer = null;
+                    st.className = 'status error'; st.textContent = d.message;
+                } else {
+                    // waiting
+                    st.textContent = d.message || '请扫描二维码';
+                }
+            } catch (e) { /* ignore */ }
+        }, 2000);
+    }
+
+    async function refreshQr() {
+        if (loginPollTimer) { clearInterval(loginPollTimer); loginPollTimer = null; }
+        const st = document.getElementById('login-status');
+        st.className = 'status waiting'; st.textContent = '刷新中...';
+        try {
+            const r = await fetch('/api/login/refresh', { method: 'POST' });
+            const d = await r.json();
+            if (d.state === 'error') throw new Error(d.message);
+            loginSessionId = d.sessionId;
+            document.getElementById('qr-image').src = '/api/login/qr?sessionId=' + loginSessionId + '&t=' + Date.now();
+            document.getElementById('qr-wrapper').classList.remove('hidden');
+            st.textContent = '请用微信扫描新的二维码';
+            pollLogin();
+        } catch (e) {
+            st.className = 'status error'; st.textContent = e.message;
+        }
+    }
+
+    async function fetchScanLinks() {
+        if (!scanCookies || !scanToken) {
+            alert('请先扫码登录！');
+            return;
+        }
+        const prefix = 'scan';
+        const btn = document.getElementById('btn-fetch-' + prefix);
+        btn.disabled = true; btn.textContent = '获取中...';
+        const st = document.getElementById(prefix + '-fetch-status');
+        st.className = 'status waiting';
+        st.innerHTML = '正在获取全部已发布文章<span class="loading-dot"></span>';
+        st.classList.remove('hidden');
+        document.getElementById(prefix + '-article-list-wrapper').classList.add('hidden');
+
+        try {
+            const r = await fetch('/api/articles/scan-links', {
+                method: 'POST',
+                headers: {
+                    'X-Wechat-Cookies': scanCookies,
+                    'X-Wechat-Token': scanToken
+                }
+            });
+            const d = await r.json();
+            if (d.error) throw new Error(d.message);
+            articlesData[prefix] = d.articles || [];
+            st.className = 'status success';
+            st.textContent = '共 ' + d.total + ' 篇已发布文章（全量）';
+            document.getElementById(prefix + '-step1-num').classList.add('done');
+            document.getElementById(prefix + '-step1-num').textContent = '✓';
+            renderArticleList(prefix);
+        } catch (e) {
+            st.className = 'status error'; st.textContent = e.message;
+        } finally {
+            btn.disabled = false; btn.textContent = '获取文章';
+        }
+    }
+
+    // ==================== 文章列表渲染 ====================
+    function renderArticleList(mode) {
+        const list = document.getElementById(mode + '-article-list');
+        list.innerHTML = '';
+        if (!articlesData[mode]) return;
+        articlesData[mode].forEach((a, i) => {
+            const div = document.createElement('div');
+            div.className = 'article-item';
+            const date = a.createTime ? new Date(a.createTime * 1000).toLocaleDateString('zh-CN') : '';
+            div.innerHTML = '<input type="checkbox" checked data-idx="' + i + '">' +
+                '<span class="title" title="' + escapeHtml(a.title) + '">' + escapeHtml(a.title) + '</span>' +
+                '<span class="date">' + date + '</span>';
+            list.appendChild(div);
+        });
+        document.getElementById(mode + '-article-count').textContent = '共 ' + articlesData[mode].length + ' 篇';
+        document.getElementById(mode + '-article-list-wrapper').classList.remove('hidden');
+
+        list.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', () => updateSelectAll(mode));
+        });
+    }
+
+    function toggleAll(mode) {
+        const checked = document.getElementById(mode + '-select-all').checked;
+        document.querySelectorAll('#' + mode + '-article-list input[type="checkbox"]').forEach(cb => cb.checked = checked);
+    }
+
+    function updateSelectAll(mode) {
+        const cbs = document.querySelectorAll('#' + mode + '-article-list input[type="checkbox"]');
+        const all = Array.from(cbs).every(cb => cb.checked);
+        document.getElementById(mode + '-select-all').checked = all;
+    }
+
+    function getSelectedLinks(mode) {
+        const links = [];
+        document.querySelectorAll('#' + mode + '-article-list input[type="checkbox"]:checked').forEach(cb => {
+            const idx = parseInt(cb.dataset.idx);
+            if (articlesData[mode] && articlesData[mode][idx]) {
+                links.push(articlesData[mode][idx].link);
+            }
+        });
+        return links;
+    }
+
+    // ==================== 生成PDF ====================
+    async function startPdf(mode) {
+        const links = getSelectedLinks(mode);
+        if (links.length === 0) { alert('请至少选择一篇文章'); return; }
+        const titleEl = document.getElementById(mode + '-pdf-title');
+        const title = (titleEl && titleEl.value.trim()) || '公众号文章合集';
+        const orderEl = document.getElementById(mode + '-pdf-order');
+        const sortOrder = (orderEl && orderEl.value) || 'asc';
+        const btn = document.getElementById('btn-pdf-' + mode);
+        btn.disabled = true; btn.textContent = '生成中...';
+        const st = document.getElementById(mode + '-pdf-status');
+        st.className = 'status waiting';
+        st.innerHTML = '正在启动<span class="loading-dot"></span>';
+        st.classList.remove('hidden');
+        document.getElementById(mode + '-pdf-progress').classList.remove('hidden');
+        document.getElementById(mode + '-pdf-download-wrapper').classList.add('hidden');
+
+        try {
+            const r = await fetch('/api/pdf/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ links: links, title: title, sortOrder: sortOrder })
+            });
+            const d = await r.json();
+            if (d.error) throw new Error(d.message);
+            pollPdfStatus(mode);
+        } catch (e) {
+            st.className = 'status error'; st.textContent = e.message;
+            btn.disabled = false; btn.textContent = '生成PDF';
+        }
+    }
+
+    function pollPdfStatus(mode) {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(async () => {
+            try {
+                const r = await fetch('/api/pdf/status');
+                const d = await r.json();
+                const st = document.getElementById(mode + '-pdf-status');
+                const fill = document.getElementById(mode + '-progress-fill');
+                if (d.state === 'running') {
+                    st.className = 'status waiting';
+                    st.innerHTML = d.message + '<span class="loading-dot"></span>';
+                    const pct = d.total > 0 ? Math.round(d.current / d.total * 100) : 0;
+                    fill.style.width = pct + '%';
+                } else if (d.state === 'done') {
+                    st.className = 'status success'; st.textContent = d.message;
+                    fill.style.width = '100%';
+                    clearInterval(pollTimer); pollTimer = null;
+                    document.getElementById(mode + '-step2-num').classList.add('done');
+                    document.getElementById(mode + '-step2-num').textContent = '✓';
+                    document.getElementById(mode + '-pdf-download-wrapper').classList.remove('hidden');
+                    document.getElementById('btn-pdf-' + mode).disabled = false;
+                    document.getElementById('btn-pdf-' + mode).textContent = '重新生成';
+                } else if (d.state === 'error') {
+                    st.className = 'status error'; st.textContent = d.message;
+                    clearInterval(pollTimer); pollTimer = null;
+                    document.getElementById('btn-pdf-' + mode).disabled = false;
+                    document.getElementById('btn-pdf-' + mode).textContent = '生成PDF';
+                }
+            } catch (e) { /* ignore */ }
+        }, 1500);
+    }
+
+    function downloadPdf(mode) {
+        const titleEl = document.getElementById(mode + '-pdf-title');
+        const name = (titleEl && titleEl.value.trim()) || '公众号文章合集';
+        window.location.href = '/api/pdf/download?name=' + encodeURIComponent(name);
+    }
+
+    function escapeHtml(s) {
+        if (!s) return '';
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // ==================== 缓存管理 ====================
+
+    async function checkCacheStatus() {
+        try {
+            const r = await fetch('/api/cache/status');
+            const d = await r.json();
+            const card = document.getElementById('cache-info-card');
+            const text = document.getElementById('cache-info-text');
+            if (d.hasLinks || d.cachedArticles > 0) {
+                card.style.display = 'block';
+                let parts = [];
+                if (d.hasLinks) parts.push('链接缓存: ' + d.linksInfo);
+                if (d.cachedArticles > 0) parts.push('正文缓存: ' + d.cachedArticles + '篇');
+                text.textContent = '📦 ' + parts.join(' | ');
+            } else {
+                card.style.display = 'none';
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    async function loadCachedLinks() {
+        const prefix = 'scan';
+        const btn = document.getElementById('btn-load-cache');
+        btn.disabled = true; btn.textContent = '加载中...';
+        const st = document.getElementById(prefix + '-fetch-status');
+        st.className = 'status waiting';
+        st.innerHTML = '从缓存加载<span class="loading-dot"></span>';
+        st.classList.remove('hidden');
+
+        try {
+            const r = await fetch('/api/cache/links');
+            const d = await r.json();
+            if (d.error) throw new Error(d.message);
+            if (!d.articles || d.articles.length === 0) {
+                throw new Error('缓存为空，请先获取文章');
+            }
+            articlesData[prefix] = d.articles;
+            st.className = 'status success';
+            st.textContent = '从缓存加载 ' + d.total + ' 篇文章';
+            document.getElementById(prefix + '-step1-num').classList.add('done');
+            document.getElementById(prefix + '-step1-num').textContent = '✓';
+            renderArticleList(prefix);
+            // 标记登录步骤也完成
+            document.getElementById('scan-step0-num').classList.add('done');
+            document.getElementById('scan-step0-num').textContent = '✓';
+        } catch (e) {
+            st.className = 'status error'; st.textContent = e.message;
+        } finally {
+            btn.disabled = false; btn.textContent = '从缓存加载';
+        }
+    }
+
+    async function clearCache() {
+        if (!confirm('确定清除全部缓存？链接和正文缓存都会删除。')) return;
+        try {
+            await fetch('/api/cache/all', { method: 'DELETE' });
+            document.getElementById('cache-info-card').style.display = 'none';
+            const st = document.getElementById('scan-fetch-status');
+            if (st) {
+                st.className = 'status info';
+                st.textContent = '缓存已清除';
+                st.classList.remove('hidden');
+            }
+        } catch (e) {
+            alert('清除失败: ' + e.message);
+        }
+    }
+
+    // ==================== 页面初始化 ====================
+    checkCacheStatus();
+</script>
+</body>
+</html>

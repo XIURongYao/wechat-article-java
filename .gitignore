@@ -1,0 +1,24 @@
+# Maven / 编译产物
+target/
+*.class
+*.jar
+*.war
+
+# 日志
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 运行时生成的二维码/缓存（workDir 下）
+qr/
+*.png

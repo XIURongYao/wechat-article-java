@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: wechat-article-tool
+  thymeleaf:
+    cache: false
+    mode: HTML
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
+
+# 工具配置
+wechat:
+  # HTTP请求间隔(毫秒)
+  request-delay: 1000
+  # PDF临时目录
+  work-dir: ${java.io.tmpdir}/wechat-article-tool
+  # 中文字体路径(留空则自动探测系统字体)
+  font-path: ""
+  # 扫码登录超时秒数
+  scan-timeout: 180
+  # 扫码模式每页拉取文章数（最大20）
+  scan-page-size: 20
+  # 是否无头浏览器模式（服务器部署设为true，本地开发设为false以正常看到扫码窗口）
+  headless: false
+
+logging:
+  level:
+    com.dashuyu.wechat: INFO
